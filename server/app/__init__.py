@@ -1,17 +1,16 @@
 from flask import Flask
 from app.routes import home, countries, population
 from app.config import Config
-from flask_migrate import Migrate
-from app.models.country import Country
-from app.models.population import Population
 from app.database import db
+from flask_cors import CORS
 
 def create_app():    
-    app = Flask(__name__)        
+    app = Flask(__name__)   
     app.config.from_object(Config)   
     db.init_app(app)
 
-    
+    CORS(app, origins=["http://localhost:5173"])     
+
     with app.app_context():
         db.create_all()
     
