@@ -1,39 +1,88 @@
-import { useEffect, useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
-import { API_BASE_URL } from './constants'
+import styled from "styled-components";
+import { TopBar } from "./components/TopBar";
+import useTopBar from "./components/TopBar/useTopBar";
+import { useQueries } from "@tanstack/react-query";
+import { API_BASE_URL } from "./constants";
+import { Population } from "./types";
+import Charts from "./components/Charts";
+import { useMemo } from "react";
+import { useAppContext } from "./AppContext";
+import { calculateGrowth } from "./utils";
+import background from "./background.svg";
+
+const AppWrapper = styled.div`
+  width: 100dvw;
+  height: 100dvh;
+  padding: 0.5rem 1rem;
+  background-image: ${"url(" + background + ")"};
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+`;
+
+const CenteredContainer = styled.div`
+  width: 100%;
+  height: 73%;
+  display: grid;
+  padding: 1rem;
+  place-items: center;
+  gap: 2.5rem;
+`;
+
+const Details = styled.div`
+  border: 2px solid gray;
+  border-radius: 20px;
+  color: #000000;
+  font-size: x-large;
+  padding: 0.8rem;
+  background-color: #ffffff69;
+  text-align: center;
+`;
 
 function App() {
-  const [count, setCount] = useState(0)
-  useEffect(()=>{
-    fetch(`${API_BASE_URL}/countries`).then(r=>r.json()).then(console.log)
-  },[])
+  const { selectedCountries, ...topBarProps } = useTopBar();
+  const { selectedPoint, selectedDataset } = useAppContext();
+
+  calculateGrowth(selectedPoint, selectedDataset);
+
+  const populationQueries = useQueries({
+    queries: selectedCountries.map(({ code }) => {
+      return {
+        queryKey: ["countryCode", code],
+        staleTime: Infinity,
+        queryFn: () =>
+          fetch(`${API_BASE_URL}/population/${code}`).then(
+            (r) => r.json() as Promise<Population>
+          ),
+      };
+    }),
+  });
+
+  const isLoading = useMemo(
+    () => populationQueries.some(({ isLoading }) => isLoading),
+    [populationQueries]
+  );
+
+  const chartData = useMemo(
+    () => populationQueries.map(({ data }) => data!),
+    [populationQueries]
+  );
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <AppWrapper>
+      <TopBar {...topBarProps} />
+      <CenteredContainer>
+        {!isLoading && <Charts data={chartData} />}
+        {selectedPoint && (
+          <Details>
+            {selectedDataset!.country.name}
+            <br />
+            Growth: {calculateGrowth(selectedPoint, selectedDataset)}
+          </Details>
+        )}
+      </CenteredContainer>
+    </AppWrapper>
+  );
 }
 
-export default App
+export default App;

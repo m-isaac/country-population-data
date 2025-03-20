@@ -3,4 +3,11 @@ type Country = {
   name: string;
 };
 
-type Population = { population: number | null; year: number };
+type DataPoint = { year: string; population: number | null };
+
+type Population = {
+  country: Country;
+  population_data: DataPoint[];
+};
+
+export type { Country, DataPoint, Population };
